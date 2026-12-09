@@ -23,7 +23,7 @@ class ReviewListCreateView(generics.ListCreateAPIView):
         property_id = self.request.query_params.get('property')
 
         if property_id:
-            queryset = queryset.filter(property_id=property_id)
+            queryset = queryset.filter(listing_id=property_id)
 
         return queryset
 
@@ -32,7 +32,7 @@ class ReviewListCreateView(generics.ListCreateAPIView):
         property_id = self.request.data.get('property')
 
         booking = Booking.objects.filter(
-            property_id=property_id,
+            listing_id=property_id,
             tenant=self.request.user,
             status='completed',
             end_date__lt=timezone.localdate()
@@ -46,7 +46,7 @@ class ReviewListCreateView(generics.ListCreateAPIView):
             )
 
         if Review.objects.filter(
-            property_id=property_id,
+                listing_id=property_id,
             tenant=self.request.user
         ).exists():
             from rest_framework.exceptions import ValidationError

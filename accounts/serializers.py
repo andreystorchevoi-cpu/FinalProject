@@ -1,15 +1,23 @@
+
 from rest_framework import serializers
-from django.contrib.auth.models import User
+
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
+from django.contrib.auth import get_user_model
+
 from .models import Profile
 
+User = get_user_model()
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
 
     name = serializers.CharField(max_length=150)
+    email = serializers.EmailField(required=True)
     password = serializers.CharField(write_only=True)
+
     role = serializers.ChoiceField(
-        choices=Profile.ROLE_CHOICES,
-        default='tenant'
+        choices=Profile.Role.choices,
+        default=Profile.Role.TENANT
     )
 
     class Meta:
@@ -17,10 +25,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         fields = ['name', 'email', 'password', 'role']
 
     def validate_email(self, value):
-        if User.objects.filter(email=value).exists():
+        value = value.strip().lower()
+
+        if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(
                 'This email is already registered.'
             )
+
         return value
 
     def create(self, validated_data):
@@ -35,13 +46,11 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             password=password
         )
 
-        user.profile.role = role
-        user.profile.save()
+        profile = Profile.get_for_user(user)
+        profile.role = role
+        profile.save()
 
         return user
-
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from rest_framework_simplejwt.tokens import RefreshToken
 
 
 class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -70,3 +79,4 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
             'refresh': str(refresh),
             'access': str(refresh.access_token)
         }
+

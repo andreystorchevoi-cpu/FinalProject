@@ -1,5 +1,7 @@
+
 from django.test import TestCase
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+User = get_user_model()
 from rest_framework.test import APIClient
 
 from properties.models import Property
@@ -13,11 +15,13 @@ class BookingAPITestCase(TestCase):
 
         self.tenant = User.objects.create_user(
             username='test_tenant',
+            email='tenant@example.com',
             password='testpassword123'
         )
 
         self.landlord = User.objects.create_user(
             username='test_landlord',
+            email='landlord@example.com',
             password='testpassword123'
         )
 
@@ -55,7 +59,7 @@ class BookingAPITestCase(TestCase):
 
     def test_booking_list(self):
         Booking.objects.create(
-            property=self.property,
+            listing=self.property,
             tenant=self.tenant,
             start_date='2026-12-10',
             end_date='2026-12-15'

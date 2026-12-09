@@ -1,20 +1,38 @@
 from rest_framework import serializers
 from .models import Booking
+from properties.models import Property
 from django.utils import timezone
 
+
 class BookingSerializer(serializers.ModelSerializer):
+
+    property = serializers.PrimaryKeyRelatedField(
+        queryset=Property.objects.all(),
+        source='listing'
+    )
 
     tenant = serializers.ReadOnlyField(
         source='tenant.username'
     )
 
     property_title = serializers.ReadOnlyField(
-        source='property.title'
+        source='listing.title'
     )
 
     class Meta:
         model = Booking
-        fields = '__all__'
+        fields = [
+            'id',
+            'property',
+            'property_title',
+            'tenant',
+            'start_date',
+            'end_date',
+            'status',
+            'created_at',
+            'updated_at'
+        ]
+
         read_only_fields = [
             'tenant',
             'status',

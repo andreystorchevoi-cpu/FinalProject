@@ -21,7 +21,7 @@ class BookingListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         return Booking.objects.filter(
             Q(tenant=self.request.user) |
-            Q(property__owner=self.request.user)
+            Q(listing__owner=self.request.user)
         )
 
     def perform_create(self, serializer):
@@ -36,7 +36,7 @@ class BookingStatusUpdateView(APIView):
         booking = get_object_or_404(
             Booking,
             pk=pk,
-            property__owner=request.user
+            listing__owner=request.user
         )
 
         new_status = request.data.get('status')

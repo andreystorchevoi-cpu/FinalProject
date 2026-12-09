@@ -1,10 +1,14 @@
-from .serializers import EmailTokenObtainPairSerializer
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 
-from .serializers import UserRegistrationSerializer
+from .models import Profile
+from .serializers import (
+    EmailTokenObtainPairSerializer,
+    UserRegistrationSerializer
+)
 
 
 class RegisterView(APIView):
@@ -23,7 +27,7 @@ class RegisterView(APIView):
                     'id': user.id,
                     'name': user.first_name,
                     'email': user.email,
-                    'role': user.profile.role
+                    'role': Profile.get_for_user(user).role
                 },
                 status=status.HTTP_201_CREATED
             )
@@ -32,6 +36,7 @@ class RegisterView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+
 
 class LoginView(APIView):
 

@@ -1,27 +1,37 @@
 from django.db import models
-from django.contrib.auth.models import User
+from django.conf import settings
+from django.core.validators import MinValueValidator, MaxValueValidator
 from properties.models import Property
 
 
 class Review(models.Model):
-
-    property = models.ForeignKey(
+    listing = models.ForeignKey(
         Property,
-        on_delete=models.CASCADE,
-        related_name='reviews'
+        on_delete=models.PROTECT,
+        related_name='reviews',
+        db_column='property_id'
     )
 
     tenant = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
         related_name='reviews'
     )
 
-    rating = models.PositiveIntegerField()
+    rating = models.PositiveIntegerField(
+        validators=[
+            MinValueValidator(1),
+            MaxValueValidator(5)
+        ]
+    )
 
     comment = models.TextField()
 
     created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        verbose_name = 'Review'
+        verbose_name_plural = 'Reviews'
+        ordering = ['-created_at']
 
     def __str__(self):
-        return f'{self.property.title} - {self.rating}/5'
+        return f'{self.listing_id} - {self.rating}/5'
