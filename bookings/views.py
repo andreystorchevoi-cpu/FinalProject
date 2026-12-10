@@ -54,6 +54,20 @@ class BookingStatusUpdateView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+        if new_status == 'confirmed':
+            overlapping_bookings = Booking.objects.filter(
+                listing=booking.listing,
+                status='confirmed',
+                start_date__lt=booking.end_date,
+                end_date__gt=booking.start_date
+            ).exclude(pk=booking.pk)
+
+            if overlapping_bookings.exists():
+                return Response(
+                    {'error': 'These dates are already booked.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
         if new_status == 'completed':
             if booking.status != 'confirmed':
                 return Response(

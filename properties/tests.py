@@ -1,10 +1,12 @@
+
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-
-User = get_user_model()
 from rest_framework.test import APIClient
 
-from .models import Property
+from .models import Property, PropertyView
+
+
+User = get_user_model()
 
 
 class PropertyAPITestCase(TestCase):
@@ -32,9 +34,10 @@ class PropertyAPITestCase(TestCase):
         response = self.client.get('/api/properties/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(len(response.data['results']), 1)
         self.assertEqual(
-            response.data[0]['title'],
+            response.data['results'][0]['title'],
             'Test Apartment'
         )
 
@@ -85,8 +88,34 @@ class PropertyAPITestCase(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(len(response.data['results']), 1)
         self.assertEqual(
-            response.data[0]['city'],
+            response.data['results'][0]['city'],
             'Berlin'
         )
+
+    def test_authenticated_user_view_history(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(
+            f'/api/properties/{self.property.id}/'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            PropertyView.objects.filter(
+                user=self.user,
+                property=self.property
+            ).count(),
+            1
+        )
+
+    def test_anonymous_user_not_saved_in_history(self):
+        response = self.client.get(
+            f'/api/properties/{self.property.id}/'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(PropertyView.objects.count(), 0)
+

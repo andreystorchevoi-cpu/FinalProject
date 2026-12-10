@@ -4,7 +4,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.filters import SearchFilter, OrderingFilter
 from django_filters.rest_framework import DjangoFilterBackend
 
-from .models import Property
+from .models import Property, PropertyView
 from .serializers import PropertySerializer
 from search_history.models import SearchQuery
 from rest_framework.response import Response
@@ -67,6 +67,12 @@ class PropertyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
         instance.views_count += 1
         instance.save(update_fields=['views_count'])
+
+        if request.user.is_authenticated:
+            PropertyView.objects.create(
+                user=request.user,
+                property=instance
+            )
 
         serializer = self.get_serializer(instance)
 

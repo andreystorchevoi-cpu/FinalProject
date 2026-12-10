@@ -1,10 +1,9 @@
+
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated, AllowAny
-from django.utils import timezone
 
 from .models import Review
 from .serializers import ReviewSerializer
-from bookings.models import Booking
 
 
 class ReviewListCreateView(generics.ListCreateAPIView):
@@ -28,31 +27,10 @@ class ReviewListCreateView(generics.ListCreateAPIView):
         return queryset
 
     def perform_create(self, serializer):
+        booking = serializer.validated_data['booking']
 
-        property_id = self.request.data.get('property')
-
-        booking = Booking.objects.filter(
-            listing_id=property_id,
+        serializer.save(
             tenant=self.request.user,
-            status='completed',
-            end_date__lt=timezone.localdate()
-        ).first()
+            listing=booking.listing
+        )
 
-        if booking is None:
-            from rest_framework.exceptions import ValidationError
-
-            raise ValidationError(
-                'You can only review a property after completing a rental.'
-            )
-
-        if Review.objects.filter(
-                listing_id=property_id,
-            tenant=self.request.user
-        ).exists():
-            from rest_framework.exceptions import ValidationError
-
-            raise ValidationError(
-                'You have already reviewed this property.'
-            )
-
-        serializer.save(tenant=self.request.user)

@@ -40,10 +40,27 @@ class BookingSerializer(serializers.ModelSerializer):
             'updated_at'
         ]
 
-    def validate(self, data):
+    def validate_property(self, value):
 
+        request = self.context.get('request')
+
+        if value.status != Property.Status.ACTIVE:
+            raise serializers.ValidationError(
+                'You cannot book an inactive property.'
+            )
+
+        if request and request.user.is_authenticated:
+            if value.owner_id == request.user.id:
+                raise serializers.ValidationError(
+                    'You cannot book your own property.'
+                )
+
+        return value
+
+    def validate(self, data):
         start_date = data.get('start_date')
         end_date = data.get('end_date')
+        property = data.get('listing')
 
         if start_date < timezone.localdate():
             raise serializers.ValidationError(
@@ -53,6 +70,18 @@ class BookingSerializer(serializers.ModelSerializer):
         if end_date <= start_date:
             raise serializers.ValidationError(
                 'End date must be after start date.'
+            )
+
+        overlapping_bookings = Booking.objects.filter(
+            listing=property,
+            status='confirmed',
+            start_date__lt=end_date,
+            end_date__gt=start_date
+        )
+
+        if overlapping_bookings.exists():
+            raise serializers.ValidationError(
+                'These dates are already booked.'
             )
 
         return data

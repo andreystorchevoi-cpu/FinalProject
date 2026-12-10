@@ -1,12 +1,14 @@
 
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-User = get_user_model()
 from rest_framework.test import APIClient
 
 from properties.models import Property
 from bookings.models import Booking
 from .models import Review
+
+
+User = get_user_model()
 
 
 class ReviewAPITestCase(TestCase):
@@ -49,7 +51,7 @@ class ReviewAPITestCase(TestCase):
         self.client.force_authenticate(user=self.tenant)
 
         data = {
-            'property': self.property.id,
+            'booking': self.booking.id,
             'rating': 5,
             'comment': 'Excellent apartment!'
         }
@@ -62,14 +64,47 @@ class ReviewAPITestCase(TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data['rating'], 5)
+        self.assertEqual(
+            response.data['booking'],
+            self.booking.id
+        )
+        self.assertEqual(
+            Review.objects.filter(booking=self.booking).count(),
+            1
+        )
 
     def test_invalid_rating(self):
         self.client.force_authenticate(user=self.tenant)
 
         data = {
-            'property': self.property.id,
+            'booking': self.booking.id,
             'rating': 6,
             'comment': 'Invalid rating test.'
+        }
+
+        response = self.client.post(
+            '/api/reviews/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_cannot_review_same_booking_twice(self):
+        self.client.force_authenticate(user=self.tenant)
+
+        Review.objects.create(
+            booking=self.booking,
+            listing=self.property,
+            tenant=self.tenant,
+            rating=5,
+            comment='First review.'
+        )
+
+        data = {
+            'booking': self.booking.id,
+            'rating': 4,
+            'comment': 'Second review.'
         }
 
         response = self.client.post(

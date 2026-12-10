@@ -1,14 +1,80 @@
 
+from datetime import timedelta
+
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-User = get_user_model()
+from django.utils import timezone
+
 from rest_framework.test import APIClient
 
 from properties.models import Property
 from .models import Booking
 
 
+User = get_user_model()
+
+
 class BookingAPITestCase(TestCase):
+
+    def test_cannot_confirm_overlapping_booking(self):
+        Booking.objects.create(
+            listing=self.property,
+            tenant=self.tenant,
+            start_date=self.start_date,
+            end_date=self.end_date,
+            status='confirmed'
+        )
+
+        second_tenant = User.objects.create_user(
+            username='second_tenant',
+            email='second@example.com',
+            password='testpassword123'
+        )
+
+        second_booking = Booking.objects.create(
+            listing=self.property,
+            tenant=second_tenant,
+            start_date=self.start_date + timedelta(days=1),
+            end_date=self.end_date + timedelta(days=4),
+            status='pending'
+        )
+
+        self.client.force_authenticate(user=self.landlord)
+
+        response = self.client.patch(
+            f'/api/bookings/{second_booking.id}/status/',
+            {'status': 'confirmed'},
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('already booked', str(response.data))
+
+    def test_cannot_create_overlapping_booking(self):
+        Booking.objects.create(
+            listing=self.property,
+            tenant=self.tenant,
+            start_date=self.start_date,
+            end_date=self.end_date,
+            status='confirmed'
+        )
+
+        self.client.force_authenticate(user=self.tenant)
+
+        data = {
+            'property': self.property.id,
+            'start_date': str(self.start_date),
+            'end_date': str(self.end_date + timedelta(days=3))
+        }
+
+        response = self.client.post(
+            '/api/bookings/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('already booked', str(response.data))
 
     def setUp(self):
         self.client = APIClient()
@@ -24,6 +90,9 @@ class BookingAPITestCase(TestCase):
             email='landlord@example.com',
             password='testpassword123'
         )
+
+        self.start_date = timezone.localdate() + timedelta(days=1)
+        self.end_date = self.start_date + timedelta(days=5)
 
         self.property = Property.objects.create(
             owner=self.landlord,
@@ -41,8 +110,8 @@ class BookingAPITestCase(TestCase):
 
         data = {
             'property': self.property.id,
-            'start_date': '2026-12-10',
-            'end_date': '2026-12-15'
+            'start_date': self.start_date,
+            'end_date': self.end_date
         }
 
         response = self.client.post(
@@ -61,17 +130,57 @@ class BookingAPITestCase(TestCase):
         Booking.objects.create(
             listing=self.property,
             tenant=self.tenant,
-            start_date='2026-12-10',
-            end_date='2026-12-15'
+            start_date=self.start_date,
+            end_date=self.end_date
         )
 
         self.client.force_authenticate(user=self.tenant)
 
         response = self.client.get('/api/bookings/')
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(len(response.data['results']), 1)
         self.assertEqual(
-            response.data[0]['status'],
+            response.data['results'][0]['status'],
             'pending'
         )
+
+    def test_cannot_book_own_property(self):
+        self.client.force_authenticate(user=self.landlord)
+
+        data = {
+            'property': self.property.id,
+            'start_date': self.start_date,
+            'end_date': self.end_date
+        }
+
+        response = self.client.post(
+            '/api/bookings/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('own property', str(response.data))
+
+    def test_cannot_book_inactive_property(self):
+        self.property.status = Property.Status.INACTIVE
+        self.property.save()
+
+        self.client.force_authenticate(user=self.tenant)
+
+        data = {
+            'property': self.property.id,
+            'start_date': self.start_date,
+            'end_date': self.end_date
+        }
+
+        response = self.client.post(
+            '/api/bookings/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('inactive property', str(response.data))
+

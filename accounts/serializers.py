@@ -3,11 +3,12 @@ from rest_framework import serializers
 
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, authenticate
 
 from .models import Profile
 
 User = get_user_model()
+
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
 
@@ -58,25 +59,34 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
     username_field = 'email'
 
     def validate(self, attrs):
-        from django.contrib.auth import authenticate
-
-        email = attrs['email']
+        email = attrs['email'].strip()
         password = attrs['password']
 
-        user = authenticate(
-            username=email,
-            password=password
-        )
+        user = User.objects.filter(
+            email__iexact=email
+        ).first()
 
         if user is None:
             raise serializers.ValidationError(
                 'Invalid email or password.'
             )
 
-        refresh = RefreshToken.for_user(user)
+        authenticated_user = authenticate(
+            request=self.context.get('request'),
+            username=user.username,
+            password=password
+        )
+
+        if authenticated_user is None:
+            raise serializers.ValidationError(
+                'Invalid email or password.'
+            )
+
+        refresh = RefreshToken.for_user(authenticated_user)
 
         return {
             'refresh': str(refresh),
             'access': str(refresh.access_token)
         }
+
 

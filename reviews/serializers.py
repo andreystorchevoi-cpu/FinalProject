@@ -1,6 +1,7 @@
+
 from rest_framework import serializers
 from .models import Review
-from properties.models import Property
+from bookings.models import Booking
 
 
 class ReviewSerializer(serializers.ModelSerializer):
@@ -8,10 +9,11 @@ class ReviewSerializer(serializers.ModelSerializer):
     tenant = serializers.ReadOnlyField(
         source='tenant.username'
     )
-    property = serializers.PrimaryKeyRelatedField(
-        queryset=Property.objects.all(),
-        source='listing'
+
+    property = serializers.ReadOnlyField(
+        source='listing_id'
     )
+
     property_title = serializers.ReadOnlyField(
         source='listing.title'
     )
@@ -20,6 +22,7 @@ class ReviewSerializer(serializers.ModelSerializer):
         model = Review
         fields = [
             'id',
+            'booking',
             'property',
             'property_title',
             'tenant',
@@ -29,8 +32,25 @@ class ReviewSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             'tenant',
+            'property',
+            'property_title',
             'created_at'
         ]
+
+    def validate_booking(self, value):
+        request = self.context.get('request')
+
+        if value.tenant != request.user:
+            raise serializers.ValidationError(
+                'You can only review your own booking.'
+            )
+
+        if value.status != Booking.Status.COMPLETED:
+            raise serializers.ValidationError(
+                'You can only review a completed booking.'
+            )
+
+        return value
 
     def validate_rating(self, value):
         if value < 1 or value > 5:
