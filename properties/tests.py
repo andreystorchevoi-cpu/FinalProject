@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
 from .models import Property, PropertyView
+from accounts.models import Profile
 
 
 User = get_user_model()
@@ -16,8 +17,13 @@ class PropertyAPITestCase(TestCase):
 
         self.user = User.objects.create_user(
             username='test_landlord',
+            email='landlord_test@example.com',
             password='testpassword123'
         )
+
+        profile = Profile.get_for_user(self.user)
+        profile.role = Profile.Role.LANDLORD
+        profile.save()
 
         self.property = Property.objects.create(
             owner=self.user,
@@ -118,4 +124,44 @@ class PropertyAPITestCase(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(PropertyView.objects.count(), 0)
+
+    def test_tenant_cannot_create_property(self):
+        tenant = User.objects.create_user(
+            username='test_tenant',
+            email='tenant_test@example.com',
+            password='testpassword123'
+        )
+
+        self.client.force_authenticate(user=tenant)
+
+        data = {
+            'title': 'Tenant Property',
+            'description': 'This should not be created.',
+            'price': '1500.00',
+            'city': 'Berlin',
+            'district': 'Mitte',
+            'rooms': 2,
+            'property_type': 'apartment',
+            'status': 'active'
+        }
+
+        response = self.client.post(
+            '/api/properties/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_property_not_in_public_list(self):
+        self.property.status = Property.Status.INACTIVE
+        self.property.save()
+
+        response = self.client.get('/api/properties/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 0)
+
+
+
 

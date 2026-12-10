@@ -2,17 +2,21 @@
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.filters import SearchFilter, OrderingFilter
+from rest_framework.exceptions import PermissionDenied
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.response import Response
 
 from .models import Property, PropertyView
 from .serializers import PropertySerializer
+from accounts.models import Profile
 from search_history.models import SearchQuery
-from rest_framework.response import Response
 
 
 class PropertyListCreateView(generics.ListCreateAPIView):
 
-    queryset = Property.objects.all()
+    queryset = Property.objects.filter(
+        status=Property.Status.ACTIVE
+    )
     serializer_class = PropertySerializer
 
     search_fields = ['title', 'description']
@@ -41,6 +45,13 @@ class PropertyListCreateView(generics.ListCreateAPIView):
         return [AllowAny()]
 
     def perform_create(self, serializer):
+        profile = Profile.get_for_user(self.request.user)
+
+        if profile.role != Profile.Role.LANDLORD:
+            raise PermissionDenied(
+                'Only landlords can create properties.'
+            )
+
         serializer.save(owner=self.request.user)
 
     def filter_queryset(self, queryset):
@@ -86,14 +97,19 @@ class PropertyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         if self.request.method == 'GET':
-            return Property.objects.all()
+            return Property.objects.filter(
+                status=Property.Status.ACTIVE
+            )
 
-        return Property.objects.filter(owner=self.request.user)
+        return Property.objects.filter(
+            owner=self.request.user
+        )
+
 
 class PopularPropertiesView(generics.ListAPIView):
 
     queryset = Property.objects.filter(
-        status='active'
+        status=Property.Status.ACTIVE
     ).order_by('-views_count')
 
     serializer_class = PropertySerializer
