@@ -1,22 +1,19 @@
 
 from rest_framework import serializers
-from .models import Review
+
 from bookings.models import Booking
+from .models import Review
 
 
 class ReviewSerializer(serializers.ModelSerializer):
-
-    tenant = serializers.ReadOnlyField(
-        source='tenant.username'
+    booking = serializers.PrimaryKeyRelatedField(
+        queryset=Booking.objects.all(),
+        required=True
     )
 
-    property = serializers.ReadOnlyField(
-        source='listing_id'
-    )
-
-    property_title = serializers.ReadOnlyField(
-        source='listing.title'
-    )
+    tenant = serializers.ReadOnlyField(source='tenant.username')
+    property = serializers.ReadOnlyField(source='listing_id')
+    property_title = serializers.ReadOnlyField(source='listing.title')
 
     class Meta:
         model = Review
@@ -28,13 +25,13 @@ class ReviewSerializer(serializers.ModelSerializer):
             'tenant',
             'rating',
             'comment',
-            'created_at'
+            'created_at',
         ]
         read_only_fields = [
             'tenant',
             'property',
             'property_title',
-            'created_at'
+            'created_at',
         ]
 
     def validate_booking(self, value):
@@ -48,6 +45,11 @@ class ReviewSerializer(serializers.ModelSerializer):
         if value.status != Booking.Status.COMPLETED:
             raise serializers.ValidationError(
                 'You can only review a completed booking.'
+            )
+
+        if Review.objects.filter(booking=value).exists():
+            raise serializers.ValidationError(
+                'A review for this booking already exists.'
             )
 
         return value
