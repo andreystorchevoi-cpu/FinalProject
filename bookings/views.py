@@ -1,16 +1,18 @@
+
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
-
-from .models import Booking
-from .serializers import BookingSerializer
-from django.db.models import Q
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.generics import get_object_or_404
+
+from django.db.models import Q
 from django.utils import timezone
 
+from .models import Booking
+from .serializers import BookingSerializer
+from accounts.models import Profile
 
 
 class BookingListCreateView(generics.ListCreateAPIView):
@@ -25,7 +27,15 @@ class BookingListCreateView(generics.ListCreateAPIView):
         )
 
     def perform_create(self, serializer):
+        profile = Profile.get_for_user(self.request.user)
+
+        if profile.role != Profile.Role.TENANT:
+            raise PermissionDenied(
+                'Only tenants can create bookings.'
+            )
+
         serializer.save(tenant=self.request.user)
+
 
 class BookingStatusUpdateView(APIView):
 
@@ -91,6 +101,7 @@ class BookingStatusUpdateView(APIView):
             },
             status=status.HTTP_200_OK
         )
+
 
 class BookingCancelView(APIView):
 
