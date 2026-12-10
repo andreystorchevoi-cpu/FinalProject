@@ -226,3 +226,66 @@ class BookingAPITestCase(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('already booked', str(response.data))
+
+    def test_cannot_create_booking_in_the_past(self):
+        self.client.force_authenticate(user=self.tenant)
+
+        past_start = timezone.localdate() - timedelta(days=1)
+        future_end = timezone.localdate() + timedelta(days=1)
+
+        data = {
+            'property': self.property.id,
+            'start_date': str(past_start),
+            'end_date': str(future_end)
+        }
+
+        response = self.client.post(
+            '/api/bookings/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('past', str(response.data))
+
+    def test_cannot_create_booking_starting_100_years_ahead(self):
+        self.client.force_authenticate(user=self.tenant)
+
+        far_future_start = timezone.localdate() + timedelta(days=36500)
+        far_future_end = far_future_start + timedelta(days=5)
+
+        data = {
+            'property': self.property.id,
+            'start_date': str(far_future_start),
+            'end_date': str(far_future_end)
+        }
+
+        response = self.client.post(
+            '/api/bookings/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('730 days', str(response.data))
+
+    def test_cannot_create_booking_ending_100_years_ahead(self):
+        self.client.force_authenticate(user=self.tenant)
+
+        normal_start = timezone.localdate() + timedelta(days=1)
+        far_future_end = timezone.localdate() + timedelta(days=36500)
+
+        data = {
+            'property': self.property.id,
+            'start_date': str(normal_start),
+            'end_date': str(far_future_end)
+        }
+
+        response = self.client.post(
+            '/api/bookings/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('730 days', str(response.data))

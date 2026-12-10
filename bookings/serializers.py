@@ -1,7 +1,11 @@
+
+from datetime import timedelta
+
 from rest_framework import serializers
+from django.utils import timezone
+
 from .models import Booking
 from properties.models import Property
-from django.utils import timezone
 
 
 class BookingSerializer(serializers.ModelSerializer):
@@ -62,9 +66,17 @@ class BookingSerializer(serializers.ModelSerializer):
         end_date = data.get('end_date')
         property = data.get('listing')
 
-        if start_date < timezone.localdate():
+        today = timezone.localdate()
+        max_date = today + timedelta(days=730)
+
+        if start_date < today:
             raise serializers.ValidationError(
                 'Start date cannot be in the past.'
+            )
+
+        if start_date > max_date or end_date > max_date:
+            raise serializers.ValidationError(
+                'Booking dates cannot be more than 730 days in the future.'
             )
 
         if end_date <= start_date:
